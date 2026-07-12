@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wulu 乌鹭 — API 文档</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --bg2: #161b22;
+      --bg3: #21262d;
+      --border: #30363d;
+      --text: #c9d1d9;
+      --text2: #8b949e;
+      --accent: #58a6ff;
+      --accent2: #79c0ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d2991d;
+      --purple: #a371f7;
+      --code-bg: #1c2128;
+      font-size: 16px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans CJK SC', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* Sidebar */
+    nav {
+      width: 260px;
+      min-width: 260px;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 24px 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    nav .logo {
+      padding: 0 20px 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    nav .logo h1 { font-size: 22px; font-weight: 700; color: #fff; }
+    nav .logo span { font-size: 12px; color: var(--text2); }
+
+    nav a {
+      display: block;
+      padding: 6px 20px;
+      color: var(--text2);
+      text-decoration: none;
+      font-size: 13px;
+      transition: all 0.12s;
+      border-left: 2px solid transparent;
+    }
+    nav a:hover { color: var(--text); background: var(--bg3); }
+    nav a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(88,166,255,0.06); }
+    nav .section-title {
+      padding: 16px 20px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Main */
+    main {
+      flex: 1;
+      padding: 40px 48px;
+      max-width: 900px;
+      overflow-y: auto;
+      height: 100vh;
+    }
+
+    section { margin-bottom: 48px; }
+    section h2 {
+      font-size: 24px; font-weight: 700; color: #fff;
+      padding-bottom: 8px; border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    section h3 { font-size: 18px; font-weight: 600; color: #e6edf3; margin: 24px 0 12px; }
+    section h4 { font-size: 14px; font-weight: 600; color: var(--text); margin: 16px 0 8px; }
+
+    p { font-size: 14px; margin-bottom: 12px; color: var(--text); }
+    a { color: var(--accent); }
+
+    code {
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+      color: var(--accent2);
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      margin: 12px 0;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    pre code { background: none; padding: 0; color: var(--text); }
+
+    table {
+      width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px;
+    }
+    th, td {
+      padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border);
+    }
+    th { font-weight: 600; color: var(--text); background: var(--bg2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+    td { color: var(--text2); }
+    td code { font-size: 12px; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;
+    }
+    .badge-green { background: rgba(63,185,80,0.15); color: var(--green); }
+    .badge-blue { background: rgba(88,166,255,0.15); color: var(--accent); }
+    .badge-purple { background: rgba(163,113,247,0.15); color: var(--purple); }
+    .badge-yellow { background: rgba(210,153,29,0.15); color: var(--yellow); }
+
+    .callout {
+      padding: 14px 18px; border-radius: 8px; margin: 16px 0; font-size: 13px;
+      border-left: 3px solid;
+    }
+    .callout-info { background: rgba(88,166,255,0.08); border-color: var(--accent); }
+    .callout-warn { background: rgba(210,153,29,0.08); border-color: var(--yellow); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+    .grid .card {
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 16px;
+      text-decoration: none; color: var(--text); transition: all 0.15s;
+    }
+    .grid .card:hover { border-color: var(--accent); }
+    .grid .card h4 { font-size: 14px; margin: 0 0 4px; }
+    .grid .card p { font-size: 12px; color: var(--text2); margin: 0; }
+
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      nav { width: 100%; min-width: auto; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+      main { padding: 24px; max-width: 100%; height: auto; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="logo">
+      <h1>Wulu 乌鹭</h1>
+      <span>v0.1.0-alpha · Go Board Engine</span>
+    </div>
+    <div class="section-title">概述</div>
+    <a href="#intro" class="active">简介</a>
+    <a href="#quickstart">快速开始</a>
+    <a href="#architecture">架构</a>
+    <div class="section-title">核心包</div>
+    <a href="#core">@wulu/core</a>
+    <a href="#renderer">@wulu/renderer</a>
+    <a href="#sgf">@wulu/sgf</a>
+    <div class="section-title">插件</div>
+    <a href="#plugin-puzzle">@wulu/plugin-puzzle</a>
+    <a href="#plugin-ai">@wulu/plugin-ai</a>
+    <div class="section-title">适配器</div>
+    <a href="#react">@wulu/react</a>
+    <a href="#vue">@wulu/vue</a>
+    <a href="#svelte">@wulu/svelte</a>
+    <div class="section-title">主题</div>
+    <a href="#themes">内置主题</a>
+  </nav>
+
+  <main>
+    <!-- ============================================================ -->
+    <section id="intro">
+      <h2>简介</h2>
+      <p>
+        <strong>Wulu（乌鹭）</strong>是一个 MIT 协议、TypeScript 优先、无头（headless）的围棋棋盘组件库。
+        它采用引擎—渲染器分离架构，引擎可在 Node.js 和浏览器中独立运行，渲染器基于 4 层 Canvas 实现高性能绘制。
+      </p>
+      <div class="grid">
+        <div class="card"><h4>🎯 无头引擎</h4><p>引擎零 DOM 依赖，可独立在 Node.js 中运行</p></div>
+        <div class="card"><h4>🎨 4 层 Canvas</h4><p>棋盘/阴影/棋子/标记分层渲染</p></div>
+        <div class="card"><h4>🧩 Monorepo</h4><p>8 个包，按需引入，Tree-shaking 友好</p></div>
+        <div class="card"><h4>📜 SGF 支持</h4><p>FF[4] 递归下降解析器/生成器</p></div>
+        <div class="card"><h4>🖥️ 框架适配</h4><p>React / Vue 3 / Svelte 开箱即用</p></div>
+        <div class="card"><h4>🤖 AI 就绪</h4><p>GTP 协议客户端，对接 KataGo 等引擎</p></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="quickstart">
+      <h2>快速开始</h2>
+      <h3>安装</h3>
+      <pre><code>pnpm add @wulu/core @wulu/renderer</code></pre>
+      <h3>基础用法</h3>
+      <pre><code>import { createEngine } from '@wulu/core';
+import { createRenderer } from '@wulu/renderer';
+
+// 创建 19×19 棋盘引擎
+const engine = createEngine({ size: 19 });
+
+// 渲染到 #board 容器
+const renderer = createRenderer({
+  engine,
+  container: '#board',
+  theme: 'kaya',
+});
+
+// 点击棋盘即可落子</code></pre>
+      <h3>死活题</h3>
+      <pre><code>import { createPuzzleManager } from '@wulu/plugin-puzzle';
+
+const pm = createPuzzleManager();
+pm.loadSimple(
+  { id: '1', title: '角部提子', difficulty: 'beginner', firstPlayer: 1 },
+  'AB[aa][ba]',        // 初始盘面
+  'B[bb]',             // 正确解法
+);
+pm.start('1');
+const result = pm.verifyMove('B[bb]');
+console.log(result.status); // 'correct'</code></pre>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="architecture">
+      <h2>架构</h2>
+      <pre><code>┌─────────────────────────────────────────────┐
+│  框架适配器: @wulu/react / vue / svelte       │
+├─────────────────────────────────────────────┤
+│  渲染器: @wulu/renderer (4-layer Canvas)     │
+├─────────────────────────────────────────────┤
+│  插件: @wulu/plugin-puzzle / plugin-ai       │
+├─────────────────────────────────────────────┤
+│  引擎: @wulu/core (GobanEngine)              │
+├─────────────────────────────────────────────┤
+│  SGF: @wulu/sgf (FF[4] 解析器)               │
+└─────────────────────────────────────────────┘</code></pre>
+      <p>层次分明，依赖单向。上层依赖下层，下层不感知上层。每个包可独立使用。</p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="core">
+      <h2><span class="badge badge-blue">@wulu/core</span> 引擎</h2>
+      <h3>createEngine(config)</h3>
+      <table>
+        <tr><th>参数</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+        <tr><td><code>size</code></td><td><code>9 | 13 | 19</code></td><td>—</td><td>棋盘大小</td></tr>
+        <tr><td><code>rules</code></td><td><code>'chinese' | 'japanese'</code></td><td><code>'chinese'</code></td><td>规则集</td></tr>
+        <tr><td><code>komi</code></td><td><code>number</code></td><td><code>7.5</code></td><td>贴目</td></tr>
+      </table>
+
+      <h3>GobanEngine 方法</h3>
+      <table>
+        <tr><th>方法</th><th>说明</th></tr>
+        <tr><td><code>place(x, y, color?)</code></td><td>落子，自动检测提子/KO/自提</td></tr>
+        <tr><td><code>pass()</code></td><td>停一手</td></tr>
+        <tr><td><code>resign()</code></td><td>认输</td></tr>
+        <tr><td><code>undo()</code></td><td>悔棋，恢复上一手</td></tr>
+        <tr><td><code>redo()</code></td><td>前进一手</td></tr>
+        <tr><td><code>jumpTo(n)</code></td><td>跳转到第 n 手</td></tr>
+        <tr><td><code>getBoardState()</code></td><td>获取当前棋盘状态</td></tr>
+        <tr><td><code>getMoveTree()</code></td><td>获取手顺树</td></tr>
+        <tr><td><code>getCurrentMoveNumber()</code></td><td>获取当前手数</td></tr>
+        <tr><td><code>on(event, handler)</code></td><td>监听事件</td></tr>
+        <tr><td><code>off(event, handler)</code></td><td>取消监听</td></tr>
+      </table>
+
+      <h3>事件</h3>
+      <table>
+        <tr><th>事件</th><th>数据</th><th>说明</th></tr>
+        <tr><td><code>move</code></td><td><code>{ x, y, color, captured }</code></td><td>落子完成</td></tr>
+        <tr><td><code>pass</code></td><td><code>{ color }</code></td><td>停一手</td></tr>
+        <tr><td><code>resign</code></td><td><code>{ color }</code></td><td>认输</td></tr>
+        <tr><td><code>navigation</code></td><td><code>{ direction | moveNumber }</code></td><td>手顺导航</td></tr>
+      </table>
+
+      <h3>BoardState</h3>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>board</code></td><td><code>StoneColor[][]</code></td><td>二维数组，0=空，1=黑，2=白</td></tr>
+        <tr><td><code>size</code></td><td><code>number</code></td><td>棋盘大小</td></tr>
+        <tr><td><code>currentPlayer</code></td><td><code>1 | 2</code></td><td>当前落子方</td></tr>
+        <tr><td><code>prisoners</code></td><td><code>{ black, white }</code></td><td>提子数</td></tr>
+        <tr><td><code>koPoint</code></td><td><code>Point | null</code></td><td>KO 禁着点</td></tr>
+      </table>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="renderer">
+      <h2><span class="badge badge-green">@wulu/renderer</span> 渲染器</h2>
+      <h3>createRenderer(options)</h3>
+      <table>
+        <tr><th>参数</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+        <tr><td><code>engine</code></td><td><code>GobanEngine</code></td><td>—</td><td>引擎实例</td></tr>
+        <tr><td><code>container</code></td><td><code>HTMLElement | string</code></td><td>—</td><td>容器或 CSS 选择器</td></tr>
+        <tr><td><code>theme</code></td><td><code>string</code></td><td><code>'kaya'</code></td><td>主题名称</td></tr>
+        <tr><td><code>showCoordinates</code></td><td><code>boolean</code></td><td><code>true</code></td><td>显示坐标标签</td></tr>
+        <tr><td><code>interactive</code></td><td><code>boolean</code></td><td><code>true</code></td><td>启用点击落子</td></tr>
+        <tr><td><code>hoverPreview</code></td><td><code>boolean</code></td><td><code>true</code></td><td>鼠标悬停预览</td></tr>
+      </table>
+
+      <h3>CanvasRenderer 方法</h3>
+      <table>
+        <tr><th>方法</th><th>说明</th></tr>
+        <tr><td><code>render(state)</code></td><td>渲染指定棋盘状态</td></tr>
+        <tr><td><code>redraw()</code></td><td>重绘当前棋盘</td></tr>
+        <tr><td><code>setTheme(name)</code></td><td>切换主题</td></tr>
+        <tr><td><code>setOptions(opts)</code></td><td>更新渲染选项</td></tr>
+        <tr><td><code>resize()</code></td><td>响应容器尺寸变化</td></tr>
+        <tr><td><code>destroy()</code></td><td>销毁渲染器，移除所有 Canvas</td></tr>
+        <tr><td><code>xy2ij(px, py)</code></td><td>像素坐标 → 棋盘坐标</td></tr>
+        <tr><td><code>on(event, handler)</code></td><td>监听渲染器事件</td></tr>
+        <tr><td><code>off(event, handler)</code></td><td>取消监听</td></tr>
+      </table>
+
+      <h3>渲染器事件</h3>
+      <table>
+        <tr><th>事件</th><th>说明</th></tr>
+        <tr><td><code>click</code></td><td>棋盘点击</td></tr>
+        <tr><td><code>hover</code></td><td>鼠标悬停交叉点</td></tr>
+        <tr><td><code>hover-out</code></td><td>鼠标离开交叉点</td></tr>
+      </table>
+
+      <h3>4 层 Canvas 架构</h3>
+      <table>
+        <tr><th>层</th><th>说明</th></tr>
+        <tr><td><code>boardLayer</code></td><td>棋盘背景、网格线、星位、坐标标签</td></tr>
+        <tr><td><code>shadowLayer</code></td><td>棋子径向渐变阴影</td></tr>
+        <tr><td><code>stoneLayer</code></td><td>黑白棋子，高光反射渐变</td></tr>
+        <tr><td><code>markerLayer</code></td><td>最后落子标记、hover 预览、标记系统</td></tr>
+      </table>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="sgf">
+      <h2><span class="badge badge-purple">@wulu/sgf</span> SGF 解析器</h2>
+      <h3>parseSGF(input, options?)</h3>
+      <p>FF[4] 递归下降解析器，零依赖。</p>
+      <table>
+        <tr><th>参数</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+        <tr><td><code>input</code></td><td><code>string</code></td><td>—</td><td>SGF 字符串</td></tr>
+        <tr><td><code>options.strict</code></td><td><code>boolean</code></td><td><code>false</code></td><td>严格模式</td></tr>
+      </table>
+      <pre><code>import { parseSGF } from '@wulu/sgf';
+
+const tree = parseSGF('(;B[aa];W[bb])');
+console.log(tree.data.B); // 'aa'
+console.log(tree.children.length); // 1</code></pre>
+
+      <h3>generateSGF(tree, options?)</h3>
+      <pre><code>import { generateSGF } from '@wulu/sgf';
+
+const sgf = generateSGF(tree, { pretty: true });</code></pre>
+
+      <h3>类型</h3>
+      <table>
+        <tr><th>类型</th><th>说明</th></tr>
+        <tr><td><code>SGFGameTree</code></td><td><code>{ data: Record&lt;string, string&gt;, children: SGFGameTree[] }</code></td></tr>
+        <tr><td><code>SGFNode</code></td><td>已废弃，使用 <code>SGFGameTree</code></td></tr>
+        <tr><td><code>ParseOptions</code></td><td><code>{ strict?: boolean }</code></td></tr>
+        <tr><td><code>GenerateOptions</code></td><td><code>{ pretty?: boolean }</code></td></tr>
+      </table>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="plugin-puzzle">
+      <h2><span class="badge badge-yellow">@wulu/plugin-puzzle</span> 死活题</h2>
+      <h3>createPuzzleManager()</h3>
+      <table>
+        <tr><th>方法</th><th>说明</th></tr>
+        <tr><td><code>loadPuzzle(sgf, metadata)</code></td><td>从 SGF 加载死活题</td></tr>
+        <tr><td><code>loadSimple(meta, initialSGF, ...solutions)</code></td><td>简化加载</td></tr>
+        <tr><td><code>start(puzzleId)</code></td><td>开始解题</td></tr>
+        <tr><td><code>verifyMove(moveSGF)</code></td><td>验证一手 → <code>MoveResult</code></td></tr>
+        <tr><td><code>getHint()</code></td><td>获取提示</td></tr>
+        <tr><td><code>reset()</code></td><td>重置当前题</td></tr>
+        <tr><td><code>getByDifficulty(d)</code></td><td>按难度筛选</td></tr>
+      </table>
+      <h4>MoveResult</h4>
+      <table>
+        <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>status</code></td><td><code>'correct' | 'incorrect' | 'ongoing'</code></td><td>结果状态</td></tr>
+        <tr><td><code>message</code></td><td><code>string</code></td><td>反馈消息</td></tr>
+        <tr><td><code>hint</code></td><td><code>string?</code></td><td>下一手提示</td></tr>
+      </table>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="plugin-ai">
+      <h2><span class="badge badge-green">@wulu/plugin-ai</span> AI 引擎</h2>
+      <h3>createGTPClient(config)</h3>
+      <table>
+        <tr><th>参数</th><th>类型</th><th>默认值</th><th>说明</th></tr>
+        <tr><td><code>enginePath</code></td><td><code>string</code></td><td>—</td><td>引擎二进制路径</td></tr>
+        <tr><td><code>args</code></td><td><code>string[]</code></td><td><code>[]</code></td><td>启动参数</td></tr>
+        <tr><td><code>boardSize</code></td><td><code>number</code></td><td><code>19</code></td><td>棋盘大小</td></tr>
+        <tr><td><code>komi</code></td><td><code>number</code></td><td><code>7.5</code></td><td>贴目</td></tr>
+        <tr><td><code>timeout</code></td><td><code>number</code></td><td><code>30000</code></td><td>超时(ms)</td></tr>
+      </table>
+
+      <h3>GTPClient 方法</h3>
+      <table>
+        <tr><th>方法</th><th>说明</th></tr>
+        <tr><td><code>connect()</code></td><td>启动引擎并初始化</td></tr>
+        <tr><td><code>disconnect()</code></td><td>关闭引擎</td></tr>
+        <tr><td><code>sendCommand(cmd)</code></td><td>发送原始 GTP 命令</td></tr>
+        <tr><td><code>playMove(color, coord)</code></td><td>落子</td></tr>
+        <tr><td><code>genmove(color)</code></td><td>请求引擎生成一手</td></tr>
+        <tr><td><code>undo()</code></td><td>悔棋</td></tr>
+        <tr><td><code>finalScore()</code></td><td>获取最终分数</td></tr>
+      </table>
+
+      <div class="callout callout-warn">
+        <strong>注意：</strong>GTPClient 需要 Node.js 环境，通过 <code>child_process.spawn()</code> 与外部引擎通信。
+      </div>
+
+      <h3>辅助函数</h3>
+      <table>
+        <tr><th>函数</th><th>说明</th></tr>
+        <tr><td><code>gtpCoordToPoint(c)</code></td><td>GTP 坐标 → (x, y)</td></tr>
+        <tr><td><code>pointToGTPCoord(x, y)</code></td><td>(x, y) → GTP 坐标</td></tr>
+        <tr><td><code>parseGenmoveResponse(b)</code></td><td>解析 genmove 响应</td></tr>
+        <tr><td><code>parseFinalScore(b)</code></td><td>解析 final_score 响应</td></tr>
+      </table>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="react">
+      <h2><span class="badge badge-blue">@wulu/react</span> React 适配器</h2>
+      <pre><code>import { useGoban } from '@wulu/react';
+
+function App() {
+  const { boardRef, engine, moveNumber } = useGoban({
+    size: 19,
+    theme: 'kaya',
+    onMove: () => console.log('move!'),
+  });
+
+  return (
+    &lt;div&gt;
+      &lt;div ref={boardRef} style={{ width: 560, height: 560 }} /&gt;
+      &lt;button onClick={() => engine.undo()}&gt;悔棋&lt;/button&gt;
+      &lt;span&gt;手数: {moveNumber}&lt;/span&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+      <h3>useGoban(options)</h3>
+      <table>
+        <tr><th>返回</th><th>类型</th><th>说明</th></tr>
+        <tr><td><code>boardRef</code></td><td><code>RefObject&lt;HTMLDivElement&gt;</code></td><td>绑定到容器 div</td></tr>
+        <tr><td><code>engine</code></td><td><code>GobanEngine</code></td><td>引擎实例</td></tr>
+        <tr><td><code>moveNumber</code></td><td><code>number</code></td><td>当前手数（响应式）</td></tr>
+      </table>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="vue">
+      <h2><span class="badge badge-green">@wulu/vue</span> Vue 3 适配器</h2>
+      <pre><code>&lt;script setup&gt;
+import { useGoban } from '@wulu/vue';
+
+const { boardRef, engine, moveNumber } = useGoban({
+  size: 19,
+  theme: 'kaya',
+});
+&lt;/script&gt;
+
+&lt;template&gt;
+  &lt;div ref="boardRef" style="width: 560px; height: 560px" /&gt;
+  &lt;button @click="engine.undo()"&gt;悔棋&lt;/button&gt;
+  &lt;span&gt;手数: {{ moveNumber }}&lt;/span&gt;
+&lt;/template&gt;</code></pre>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="svelte">
+      <h2><span class="badge badge-purple">@wulu/svelte</span> Svelte 适配器</h2>
+      <pre><code>&lt;script&gt;
+import { createGoban } from '@wulu/svelte';
+
+const { mount, destroy, engine, moveNumber } = createGoban({
+  size: 19,
+  theme: 'kaya',
+});
+&lt;/script&gt;
+
+&lt;div use:mount style="width: 560px; height: 560px" /&gt;
+&lt;button on:click={() => $engine.undo()}&gt;悔棋&lt;/button&gt;
+&lt;span&gt;手数: {$moveNumber}&lt;/span&gt;</code></pre>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="themes">
+      <h2>内置主题</h2>
+      <p>6 套主题，每套 16 个颜色属性。通过 <code>getTheme(name)</code> 获取，<code>getThemeNames()</code> 列出所有主题。</p>
+      <table>
+        <tr><th>名称</th><th>描述</th></tr>
+        <tr><td><code>kaya</code></td><td>榧木（默认）— 经典黄褐色棋盘</td></tr>
+        <tr><td><code>kaya-dark</code></td><td>深榧 — 深色调棋盘</td></tr>
+        <tr><td><code>bamboo</code></td><td>竹 — 青绿色调</td></tr>
+        <tr><td><code>walnut</code></td><td>胡桃 — 深棕色棋盘</td></tr>
+        <tr><td><code>flat</code></td><td>简约 — 扁平化灰白配色</td></tr>
+        <tr><td><code>high-contrast</code></td><td>高对比 — 白底黑线</td></tr>
+      </table>
+      <pre><code>import { getTheme, getThemeNames } from '@wulu/renderer';
+
+console.log(getThemeNames()); // ['kaya', 'kaya-dark', 'bamboo', ...]
+const theme = getTheme('walnut');
+console.log(theme.boardBg); // '#b08968'</code></pre>
+    </section>
+  </main>
+</body>
+</html>

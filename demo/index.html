@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wulu 乌鹭 — Go Board Demo</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+    }
+
+    header { text-align: center; margin-bottom: 20px; }
+    header h1 { font-size: 28px; font-weight: 700; color: #f0f0f0; letter-spacing: -0.5px; }
+    header p { font-size: 14px; color: #888; margin-top: 4px; }
+
+    main {
+      display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; justify-content: center;
+    }
+
+    #board-container {
+      width: min(560px, calc(100vw - 48px));
+      height: min(560px, calc(100vw - 48px));
+      position: relative; border-radius: 8px; overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5); flex-shrink: 0;
+    }
+
+    .panel {
+      background: #16213e; border-radius: 10px; padding: 20px; min-width: 210px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .panel.panel-wide { min-width: 260px; max-width: 300px; }
+
+    .panel h3 {
+      font-size: 13px; font-weight: 600; color: #aaa;
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: -8px;
+    }
+
+    .mode-toggle {
+      display: flex; gap: 0; border-radius: 6px; overflow: hidden; border: 1px solid #333;
+    }
+    .mode-toggle button {
+      flex: 1; border-radius: 0; border: none; padding: 8px 12px;
+      background: #0f3460; color: #888; font-size: 13px; font-weight: 600;
+    }
+    .mode-toggle button.active { background: #e94560; color: #fff; }
+
+    .move-counter {
+      font-size: 36px; font-weight: 700; text-align: center;
+      color: #f0f0f0; font-variant-numeric: tabular-nums;
+    }
+    .move-counter span { font-size: 14px; color: #888; display: block; }
+
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    button {
+      font-family: inherit; font-size: 13px; font-weight: 500;
+      padding: 8px 14px; border: 1px solid #333; border-radius: 6px;
+      background: #0f3460; color: #e0e0e0; cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    button:hover { background: #1a4a8a; border-color: #555; }
+    button:active { transform: scale(0.97); }
+    button.active { background: #e94560; border-color: #e94560; color: #fff; }
+    button.small { font-size: 11px; padding: 4px 8px; }
+
+    .theme-selector, .puzzle-selector { display: flex; gap: 6px; flex-wrap: wrap; }
+    .theme-selector button, .puzzle-selector button {
+      flex: 1; min-width: 70px; text-align: center; font-size: 11px; padding: 6px 8px;
+    }
+
+    .size-selector { display: flex; gap: 6px; }
+    .size-selector button { flex: 1; text-align: center; }
+
+    /* Zoom */
+    .zoom-control {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .zoom-control input[type="range"] {
+      flex: 1; accent-color: #e94560; height: 4px;
+    }
+    .zoom-control button {
+      width: 32px; height: 32px; padding: 0; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%;
+    }
+    .zoom-value {
+      font-size: 13px; font-weight: 600; color: #e0e0e0;
+      min-width: 44px; text-align: center;
+    }
+
+    .floating-toolbar {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(22, 33, 62, 0.9); backdrop-filter: blur(8px);
+      padding: 8px 16px; border-radius: 24px; z-index: 100;
+      border: 1px solid rgba(255,255,255,0.15);
+      box-shadow: 0 2px 16px rgba(0,0,0,0.5);
+    }
+    .floating-toolbar .zoom-control button {
+      background: rgba(255,255,255,0.1); border-color: transparent;
+      color: #ccc; width: 28px; height: 28px; font-size: 16px;
+    }
+    .floating-toolbar .zoom-control button:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    .floating-toolbar .zoom-control input[type="range"] {
+      width: 80px; flex: none;
+    }
+    .floating-toolbar .zoom-value {
+      font-size: 12px; min-width: 38px;
+    }
+
+    .nav-buttons { display: flex; gap: 6px; }
+    .nav-buttons button { flex: 1; }
+
+    .info-row { font-size: 12px; color: #777; display: flex; justify-content: space-between; }
+
+    .current-player {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-size: 15px; font-weight: 600;
+    }
+
+    .puzzle-feedback {
+      padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; text-align: center;
+      min-height: 40px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .puzzle-feedback.correct { background: #1b4332; color: #95d5b2; }
+    .puzzle-feedback.incorrect { background: #4a1a1a; color: #e06c6c; }
+    .puzzle-feedback.ongoing { background: #1a3a5c; color: #7eb8da; }
+    .puzzle-feedback.neutral { background: #1a1a3e; color: #888; }
+
+    .stone-indicator {
+      width: 20px; height: 20px; border-radius: 50%; border: 2px solid #555;
+    }
+    .stone-indicator.black { background: #1a1a1a; }
+    .stone-indicator.white { background: #f0f0f0; }
+
+    footer { margin-top: 24px; font-size: 12px; color: #555; text-align: center; }
+
+    .toast {
+      position: fixed; top: 24px; left: 50%; transform: translateX(-50%);
+      background: #16213e; color: #e0e0e0; padding: 12px 28px; border-radius: 8px;
+      font-size: 15px; font-weight: 600; z-index: 1000;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4); animation: toastIn 0.25s ease-out;
+    }
+    .toast.resign { background: #e94560; color: #fff; }
+    .toast.success { background: #1b4332; color: #95d5b2; }
+    .toast.error { background: #4a1a1a; color: #e06c6c; }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* Second panel: settings, SGF, move history */
+    .toggle-row {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .toggle-row label {
+      display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ccc; cursor: pointer;
+    }
+    .toggle-row input[type="checkbox"] {
+      accent-color: #e94560; width: 16px; height: 16px;
+    }
+
+    .setting-row {
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .setting-row select, .setting-row input {
+      background: #0f3460; color: #e0e0e0; border: 1px solid #333;
+      border-radius: 6px; padding: 6px 10px; font-size: 13px; font-family: inherit;
+      width: 100%;
+    }
+    .setting-row select:focus, .setting-row input:focus {
+      outline: none; border-color: #e94560;
+    }
+    .setting-row label {
+      font-size: 12px; color: #888; display: flex; align-items: center; gap: 8px;
+    }
+    .setting-row label input { width: 70px; }
+
+    textarea {
+      background: #0f3460; color: #e0e0e0; border: 1px solid #333;
+      border-radius: 6px; padding: 8px; font-size: 12px; font-family: monospace;
+      resize: vertical; width: 100%;
+    }
+    textarea:focus { outline: none; border-color: #e94560; }
+
+    .move-history {
+      max-height: 200px; overflow-y: auto; font-size: 12px;
+      font-family: monospace; color: #aaa;
+      background: rgba(0,0,0,0.2); border-radius: 6px; padding: 8px;
+      display: flex; flex-wrap: wrap; gap: 2px;
+    }
+    .move-history .move {
+      padding: 2px 6px; border-radius: 4px; cursor: pointer;
+      transition: all 0.1s;
+    }
+    .move-history .move:hover { background: rgba(233, 69, 96, 0.3); color: #fff; }
+    .move-history .move.current { background: #e94560; color: #fff; }
+    .move-history .move.skip { color: #666; cursor: default; }
+    .move-history .move.skip:hover { background: transparent; color: #666; }
+
+    .section-divider {
+      border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 0 -4px;
+    }
+
+    /* Score evaluation */
+    .score-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .score-card {
+      flex: 1; text-align: center; padding: 10px 8px; border-radius: 8px;
+      background: rgba(0,0,0,0.25);
+    }
+    .score-card .label {
+      font-size: 11px; color: #888; margin-bottom: 4px;
+    }
+    .score-card .value {
+      font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;
+    }
+    .score-card.black .value { color: #f0f0f0; }
+    .score-card.white .value { color: #f0f0f0; }
+    .score-card.result {
+      background: rgba(233, 69, 96, 0.15); border: 1px solid rgba(233, 69, 96, 0.3);
+    }
+    .score-card.result .value { color: #e94560; font-size: 18px; }
+
+    .territory-toggle {
+      display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ccc; cursor: pointer;
+    }
+    .territory-toggle span { color: #888; font-size: 11px; }
+
+    .branch-info {
+      font-size: 12px; color: #888; display: flex; gap: 16px;
+    }
+    .branch-info strong { color: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Wulu 乌鹭</h1>
+    <p>Go Board · Canvas Renderer · Demo</p>
+  </header>
+
+  <main>
+    <div id="board-container"></div>
+
+    <!-- Panel 1: Game controls -->
+    <div class="panel">
+      <div class="mode-toggle">
+        <button id="mode-play" class="active">对弈</button>
+        <button id="mode-puzzle">死活题</button>
+      </div>
+
+      <div id="play-panel">
+        <h3>棋局</h3>
+        <div class="move-counter" id="move-number">0<span>手</span></div>
+        <div class="current-player" id="current-player">
+          <div class="stone-indicator black"></div> 黑方
+        </div>
+        <div class="info-row">
+          <span>提子 黑: <strong id="prisoners-black">0</strong></span>
+          <span>白: <strong id="prisoners-white">0</strong></span>
+        </div>
+        <div class="nav-buttons">
+          <button id="btn-undo">↩ 悔棋</button>
+          <button id="btn-redo">↪ 前进</button>
+        </div>
+        <div class="btn-group">
+          <button id="btn-pass">停一手</button>
+          <button id="btn-resign">认输</button>
+        </div>
+      </div>
+
+      <div id="puzzle-panel">
+        <h3>死活题</h3>
+        <div class="puzzle-feedback neutral" id="puzzle-feedback">选择一道题开始</div>
+        <div class="puzzle-selector" id="puzzle-buttons">
+          <button data-puzzle="corner">角部提子</button>
+          <button data-puzzle="side">边上做活</button>
+          <button data-puzzle="center">中央杀棋</button>
+        </div>
+        <div class="btn-group">
+          <button id="btn-hint">💡 提示</button>
+          <button id="btn-reset-puzzle">🔄 重来</button>
+        </div>
+      </div>
+
+      <h3>主题</h3>
+      <div class="theme-selector" id="theme-buttons">
+        <button data-theme="kaya" class="active">榧木</button>
+        <button data-theme="kaya-dark">深榧</button>
+        <button data-theme="bamboo">竹</button>
+        <button data-theme="walnut">胡桃</button>
+        <button data-theme="flat">简约</button>
+        <button data-theme="high-contrast">高对比</button>
+      </div>
+
+      <h3>棋盘</h3>
+      <div class="size-selector" id="size-buttons">
+        <button data-size="9">9×9</button>
+        <button data-size="13">13×13</button>
+        <button data-size="19" class="active">19×19</button>
+      </div>
+    </div>
+
+    <!-- Panel 2: Display, Rules, SGF, Move History -->
+    <div class="panel panel-wide" id="settings-panel">
+      <h3>显示</h3>
+      <div class="toggle-row">
+        <label><input type="checkbox" id="chk-coords" checked> 坐标标注</label>
+        <label><input type="checkbox" id="chk-hover" checked> 悬停预览</label>
+        <label><input type="checkbox" id="chk-image-stones"> 纹理棋子</label>
+      </div>
+
+      <hr class="section-divider">
+
+      <h3>形势判断</h3>
+      <div class="score-row" id="score-display">
+        <div class="score-card black">
+          <div class="label">黑方</div>
+          <div class="value" id="score-black">—</div>
+        </div>
+        <div class="score-card result">
+          <div class="label">结果</div>
+          <div class="value" id="score-result">—</div>
+        </div>
+        <div class="score-card white">
+          <div class="label">白方</div>
+          <div class="value" id="score-white">—</div>
+        </div>
+      </div>
+      <div class="btn-group">
+        <button id="btn-evaluate" class="small">📊 形势判断</button>
+        <button id="btn-territory" class="small">🗺 显示领地</button>
+      </div>
+      <div class="branch-info">
+        <span>分支: <strong id="branch-count">0</strong></span>
+        <span>当前: <strong id="current-branch">—</strong></span>
+        <span>手数: <strong id="current-move-num">0</strong></span>
+      </div>
+      <div class="btn-group">
+        <button id="btn-prev-branch" class="small" disabled>◀ 上分支</button>
+        <button id="btn-next-branch" class="small" disabled>下分支 ▶</button>
+      </div>
+
+      <hr class="section-divider">
+
+      <h3>规则</h3>
+      <div class="setting-row">
+        <select id="sel-rules">
+          <option value="chinese">中国规则</option>
+          <option value="japanese">日本规则</option>
+          <option value="aga">AGA</option>
+          <option value="korean">韩国规则</option>
+        </select>
+        <label>贴目 <input type="number" id="inp-komi" value="7.5" step="0.5" min="0" max="20"></label>
+        <button id="btn-apply-rules" class="small">应用规则设置</button>
+      </div>
+
+      <hr class="section-divider">
+
+      <h3>SGF 棋谱</h3>
+      <textarea id="sgf-input" placeholder="粘贴 SGF 棋谱…" rows="4"></textarea>
+      <div class="btn-group">
+        <input type="file" id="sgf-file" accept=".sgf" style="display:none">
+        <button id="btn-sgf-upload">📁 上传文件</button>
+        <button id="btn-sgf-load">📥 加载</button>
+        <button id="btn-sgf-export">📤 导出当前</button>
+      </div>
+
+      <hr class="section-divider">
+
+      <h3>棋谱</h3>
+      <div id="move-history" class="move-history"><span style="color:#666">落子后在此显示</span></div>
+      <div class="btn-group">
+        <button id="btn-goto-start" class="small">⏮ 开始</button>
+        <button id="btn-goto-prev" class="small">◀ 上一步</button>
+        <button id="btn-goto-next" class="small">下一步 ▶</button>
+        <button id="btn-goto-end" class="small">结束 ⏭</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="floating-toolbar">
+    <div class="zoom-control">
+      <button id="btn-zoom-out">−</button>
+      <input type="range" id="zoom-slider" min="50" max="200" value="100" step="5">
+      <button id="btn-zoom-in">+</button>
+      <span class="zoom-value" id="zoom-value">100%</span>
+    </div>
+  </div>
+
+  <footer>
+    Wulu (乌鹭) — MIT License · Headless Go Board Engine
+  </footer>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "@wulu/core": "../packages/core/dist/index.js",
+      "@wulu/renderer": "../packages/renderer/dist/index.js",
+      "@wulu/sgf": "../packages/sgf/dist/index.js",
+      "@wulu/plugin-puzzle": "../packages/plugin-puzzle/dist/index.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import { createEngine } from '@wulu/core';
+    import { CanvasRenderer } from '@wulu/renderer';
+    import { parseSGF, generateSGF } from '@wulu/sgf';
+    import { createPuzzleManager } from '@wulu/plugin-puzzle';
+
+    // --- State ---
+    let engine;
+    let renderer;
+    let currentSize = 19;
+    let currentMode = 'play';
+    let currentRules = 'chinese';
+    let currentKomi = 7.5;
+    let puzzleManager = createPuzzleManager();
+    let moveHistory = []; // { x, y, color }
+    let viewingMove = -1; // -1 = live (latest)
+    let currentPath = []; // branch navigation path [0, 0, 1, ...]
+    let territoryVisible = false;
+
+    // --- DOM refs ---
+    const container = document.getElementById('board-container');
+    const moveNumberEl = document.getElementById('move-number');
+    const currentPlayerEl = document.getElementById('current-player');
+    const prisonersBlackEl = document.getElementById('prisoners-black');
+    const prisonersWhiteEl = document.getElementById('prisoners-white');
+    const playPanel = document.getElementById('play-panel');
+    const puzzlePanel = document.getElementById('puzzle-panel');
+    const puzzleFeedback = document.getElementById('puzzle-feedback');
+    const moveHistoryEl = document.getElementById('move-history');
+    const sgfInput = document.getElementById('sgf-input');
+
+    // --- Pre-built puzzles ---
+    const PUZZLES = {
+      corner: {
+        sgf: `(;AB[aa][ba]AW[ab]C[Black to capture the white stone](;B[bb])(;B[ac]C[Wrong]))`,
+        title: '角部提子',
+        desc: '黑先，吃掉角上的白子',
+        size: 9,
+      },
+      side: {
+        sgf: `(;AB[da][db][dc][dd][cd][bd][ad]AW[bb][bc][cc]C[White to make a living group on the side](;W[aa];B[ba];W[ab])(;W[ba]C[Wrong direction]))`,
+        title: '边上做活',
+        desc: '白先，在边上做活',
+        size: 9,
+      },
+      center: {
+        sgf: `(;AB[dc][cd][ce][de][ed][ec][dd]AW[cc][eb][fc][fd][fe][ef][ee]C[Black to kill the white group in the center](;B[db])(;B[df]C[Too slow]))`,
+        title: '中央杀棋',
+        desc: '黑先，杀死中央的白棋',
+        size: 9,
+      },
+    };
+
+    // --- Coordinate helpers ---
+    function sgfCoordToXY(sgf) {
+      const x = sgf.charCodeAt(0) - 97;
+      const y = sgf.charCodeAt(1) - 97;
+      return { x, y };
+    }
+    function xyToSgfCoord(x, y) {
+      return String.fromCharCode(97 + x) + String.fromCharCode(97 + y);
+    }
+    function indexToLabel(i) {
+      return i >= 8 ? String.fromCharCode(65 + i + 1) : String.fromCharCode(65 + i);
+    }
+
+    function showToast(msg, type = '') {
+      const existing = document.querySelector('.toast');
+      if (existing) existing.remove();
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2000);
+    }
+
+    // ================================================================
+    // Move History
+    // ================================================================
+
+    function renderMoveHistory() {
+      moveHistoryEl.innerHTML = '';
+      if (moveHistory.length === 0) {
+        moveHistoryEl.innerHTML = '<span style="color:#666">落子后在此显示</span>';
+        return;
+      }
+      // Group by move number (pair)
+      const pairs = [];
+      for (let i = 0; i < moveHistory.length; i += 2) {
+        pairs.push({ num: Math.floor(i / 2) + 1, moves: moveHistory.slice(i, i + 2) });
+      }
+      for (const pair of pairs) {
+        const numSpan = document.createElement('span');
+        numSpan.className = 'move skip';
+        numSpan.textContent = pair.num + '.';
+        moveHistoryEl.appendChild(numSpan);
+
+        for (let j = 0; j < pair.moves.length; j++) {
+          const m = pair.moves[j];
+          const idx = pair.num * 2 - 2 + j;
+          const span = document.createElement('span');
+          span.className = 'move';
+          if (idx === viewingMove) span.classList.add('current');
+          const label = indexToLabel(m.x) + (engine.getBoardState()?.size - m.y || 19 - m.y);
+          span.textContent = label;
+          span.addEventListener('click', () => jumpToMove(idx));
+          moveHistoryEl.appendChild(span);
+        }
+      }
+    }
+
+    function jumpToMove(idx) {
+      if (idx < 0 || idx >= moveHistory.length) return;
+      viewingMove = idx;
+      engine.jumpTo(idx + 1);
+      currentPath = Array(idx + 1).fill(0);
+      renderMoveHistory();
+    }
+
+    function gotoStart() {
+      if (moveHistory.length === 0) return;
+      viewingMove = -1;
+      engine.jumpTo(0);
+      currentPath = [];
+      renderMoveHistory();
+    }
+    function gotoEnd() {
+      viewingMove = moveHistory.length - 1;
+      engine.jumpTo(moveHistory.length);
+      currentPath = Array(moveHistory.length).fill(0);
+      renderMoveHistory();
+    }
+    function gotoPrev() {
+      if (viewingMove <= 0) { viewingMove = -1; engine.jumpTo(0); currentPath = []; }
+      else { viewingMove--; engine.jumpTo(viewingMove + 1); currentPath = Array(viewingMove + 1).fill(0); }
+      renderMoveHistory();
+    }
+    function gotoNext() {
+      if (viewingMove >= moveHistory.length - 1) {
+        viewingMove = moveHistory.length - 1;
+        engine.jumpTo(moveHistory.length);
+        currentPath = Array(moveHistory.length).fill(0);
+      } else {
+        viewingMove++;
+        engine.jumpTo(viewingMove + 1);
+        currentPath = Array(viewingMove + 1).fill(0);
+      }
+      renderMoveHistory();
+    }
+
+    // ================================================================
+    // Engine + Board
+    // ================================================================
+
+    function updateUI() {
+      const state = engine.getBoardState();
+      moveNumberEl.innerHTML = `${engine.getCurrentMoveNumber()}<span>手</span>`;
+      const player = state.currentPlayer;
+      currentPlayerEl.innerHTML =
+        player === 1
+          ? '<div class="stone-indicator black"></div> 黑方'
+          : '<div class="stone-indicator white"></div> 白方';
+      prisonersBlackEl.textContent = state.prisoners.black;
+      prisonersWhiteEl.textContent = state.prisoners.white;
+      updateBranchInfo();
+    }
+
+    function onEngineMove(data) {
+      // Track in history if we're at the live tip
+      if (viewingMove === moveHistory.length - 1 || viewingMove === -1) {
+        moveHistory.push({ x: data.x, y: data.y, color: data.color });
+        viewingMove = moveHistory.length - 1;
+        currentPath.push(0);
+      }
+      updateUI();
+      renderMoveHistory();
+    }
+
+    function onEngineNavigation(data) {
+      updateUI();
+      const currentNum = engine.getCurrentMoveNumber();
+      if (currentNum <= moveHistory.length) {
+        viewingMove = currentNum - 1;
+      }
+      // Use path from event if available (from jumpToPath), otherwise assume main line
+      if (data && data.path) {
+        currentPath = [...data.path];
+      } else {
+        currentPath = Array(currentNum).fill(0);
+      }
+      renderMoveHistory();
+    }
+
+    function createBoard(size, opts = {}) {
+      if (renderer) renderer.destroy();
+      if (engine) engine.destroy();
+      container.innerHTML = '';
+
+      const rules = opts.rules ?? currentRules;
+      const komi = opts.komi ?? currentKomi;
+      engine = createEngine({ size, rules, komi });
+      const theme = document.querySelector('#theme-buttons .active')?.dataset?.theme || 'kaya';
+
+      renderer = new CanvasRenderer(container, engine, {
+        theme,
+        showCoordinates: document.getElementById('chk-coords').checked,
+        hoverPreview: document.getElementById('chk-hover').checked,
+        useImageStones: document.getElementById('chk-image-stones').checked,
+      });
+
+      engine.on('move', onEngineMove);
+      engine.on('navigation', onEngineNavigation);
+      engine.on('pass', () => { updateUI(); showToast('停一手'); });
+      engine.on('resign', (data) => {
+        showToast(`${data.color === 1 ? '黑方' : '白方'}认输`, 'resign');
+      });
+
+      moveHistory = [];
+      viewingMove = -1;
+      currentPath = [];
+      clearScore();
+      renderer.render(engine.getBoardState());
+      updateUI();
+      renderMoveHistory();
+    }
+
+    // ================================================================
+    // Mode switching
+    // ================================================================
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.getElementById('mode-play').classList.toggle('active', mode === 'play');
+      document.getElementById('mode-puzzle').classList.toggle('active', mode === 'puzzle');
+      playPanel.style.display = mode === 'play' ? 'block' : 'none';
+      puzzlePanel.style.display = mode === 'puzzle' ? 'block' : 'none';
+
+      if (mode === 'play') {
+        createBoard(currentSize);
+      }
+    }
+
+    document.getElementById('mode-play').addEventListener('click', () => switchMode('play'));
+    document.getElementById('mode-puzzle').addEventListener('click', () => switchMode('puzzle'));
+
+    // ================================================================
+    // Puzzle mode
+    // ================================================================
+
+    function loadPuzzle(name) {
+      const puzzle = PUZZLES[name];
+      if (!puzzle) return;
+      switchMode('puzzle');
+
+      if (renderer) renderer.destroy();
+      container.innerHTML = '';
+
+      engine = createEngine({ size: puzzle.size });
+      const theme = document.querySelector('#theme-buttons .active')?.dataset?.theme || 'kaya';
+      renderer = new CanvasRenderer(container, engine, { theme, interactive: false });
+
+      puzzleManager.loadPuzzle(puzzle.sgf, {
+        id: name, title: puzzle.title, difficulty: 'beginner',
+        firstPlayer: 1, description: puzzle.desc,
+      });
+      puzzleManager.start(name);
+
+      setupPuzzleBoard(puzzle.sgf);
+
+      puzzleFeedback.className = 'puzzle-feedback ongoing';
+      puzzleFeedback.textContent = puzzle.desc;
+
+      document.querySelectorAll('#puzzle-buttons button').forEach(b => b.classList.remove('active'));
+      document.querySelector(`#puzzle-buttons [data-puzzle="${name}"]`)?.classList.add('active');
+    }
+
+    function setupPuzzleBoard(sgf) {
+      const abMatch = sgf.match(/AB(\[[a-z]{2}\])+/g);
+      const awMatch = sgf.match(/AW(\[[a-z]{2}\])+/g);
+      if (abMatch) {
+        const coords = abMatch[0].match(/\[([a-z]{2})\]/g).map(c => c.slice(1, -1));
+        for (const coord of coords) {
+          const { x, y } = sgfCoordToXY(coord);
+          try { engine.place(x, y, 1); } catch {}
+        }
+      }
+      if (awMatch) {
+        const coords = awMatch[0].match(/\[([a-z]{2})\]/g).map(c => c.slice(1, -1));
+        for (const coord of coords) {
+          const { x, y } = sgfCoordToXY(coord);
+          try { engine.place(x, y, 2); } catch {}
+        }
+      }
+      renderer.render(engine.getBoardState());
+    }
+
+    function handlePuzzleClick(x, y) {
+      if (currentMode !== 'puzzle') return;
+      const state = engine.getBoardState();
+      const sgfCoord = String.fromCharCode(97 + x) + String.fromCharCode(97 + y);
+      const moveSGF = `${state.currentPlayer === 1 ? 'B' : 'W'}[${sgfCoord}]`;
+
+      if (state.board[y][x] !== 0) { showToast('此处已有棋子'); return; }
+
+      const result = puzzleManager.verifyMove(moveSGF);
+      puzzleFeedback.className = `puzzle-feedback ${result.status}`;
+      puzzleFeedback.textContent = result.message;
+
+      if (result.status === 'correct') {
+        showToast('🎉 恭喜解出！', 'success');
+        engine.place(x, y);
+        renderer.render(engine.getBoardState());
+      } else if (result.status === 'ongoing') {
+        engine.place(x, y);
+        renderer.render(engine.getBoardState());
+      }
+    }
+
+    // ================================================================
+    // SGF Import / Export
+    // ================================================================
+
+    function importSGF(sgfText) {
+      switchMode('play');
+      const tree = parseSGF(sgfText.trim());
+
+      // Determine board size from SZ property
+      let boardSize = 19;
+      if (tree.data.SZ) boardSize = parseInt(tree.data.SZ);
+      currentSize = boardSize;
+      document.querySelectorAll('#size-buttons button').forEach(b => {
+        b.classList.toggle('active', parseInt(b.dataset.size) === boardSize);
+      });
+
+      // Create board
+      if (renderer) renderer.destroy();
+      if (engine) engine.destroy();
+      container.innerHTML = '';
+      engine = createEngine({ size: boardSize });
+      const theme = document.querySelector('#theme-buttons .active')?.dataset?.theme || 'kaya';
+      renderer = new CanvasRenderer(container, engine, {
+        theme,
+        showCoordinates: document.getElementById('chk-coords').checked,
+        hoverPreview: document.getElementById('chk-hover').checked,
+        useImageStones: document.getElementById('chk-image-stones').checked,
+      });
+
+      engine.on('move', onEngineMove);
+      engine.on('navigation', onEngineNavigation);
+      engine.on('pass', () => { updateUI(); showToast('停一手'); });
+      engine.on('resign', (data) => {
+        showToast(`${data.color === 1 ? '黑方' : '白方'}认输`, 'resign');
+      });
+
+      moveHistory = [];
+      viewingMove = -1;
+      currentPath = [];
+
+      // Place initial setup stones (AB / AW)
+      function placeSetup(data, color) {
+        if (!data) return;
+        // SGF properties can have multiple values
+        const vals = Array.isArray(data) ? data : [data];
+        for (const val of vals) {
+          for (let i = 0; i < val.length; i += 2) {
+            const coord = val.substring(i, i + 2);
+            if (coord.length === 2 && /^[a-z]{2}$/.test(coord)) {
+              const { x, y } = sgfCoordToXY(coord);
+              try { engine.place(x, y, color); } catch {}
+            }
+          }
+        }
+      }
+      placeSetup(tree.data.AB, 1);
+      placeSetup(tree.data.AW, 2);
+
+      // Replay main line moves
+      function replayMoves(node, depth) {
+        const children = node.children || [];
+        if (children.length === 0) return;
+        // Follow first child (main line)
+        const child = children[0];
+        const bw = child.data.B || child.data.W;
+        if (bw && bw.length >= 2) {
+          const coord = bw.substring(0, 2);
+          if (/^[a-z]{2}$/.test(coord)) {
+            const { x, y } = sgfCoordToXY(coord);
+            try { engine.place(x, y); } catch {}
+          }
+        }
+        replayMoves(child, depth + 1);
+      }
+      replayMoves(tree, 0);
+
+      renderer.render(engine.getBoardState());
+      updateUI();
+      renderMoveHistory();
+      showToast('SGF 加载成功', 'success');
+    }
+
+    function exportSGF() {
+      if (moveHistory.length === 0) {
+        showToast('没有可导出的棋谱');
+        return;
+      }
+      const state = engine.getBoardState();
+      let sgf = `(;GM[1]FF[4]SZ[${state.size}]KM[${currentKomi}]RU[${currentRules}]`;
+
+      // Add moves
+      for (const m of moveHistory) {
+        const coord = xyToSgfCoord(m.x, m.y);
+        sgf += `;${m.color === 1 ? 'B' : 'W'}[${coord}]`;
+      }
+      sgf += ')';
+
+      navigator.clipboard.writeText(sgf).then(() => {
+        showToast('SGF 已复制到剪贴板', 'success');
+      }).catch(() => {
+        sgfInput.value = sgf;
+        sgfInput.select();
+        showToast('SGF 已填入文本框，请手动复制');
+      });
+    }
+
+    // ================================================================
+    // Score evaluation
+    // ================================================================
+    function updateScore() {
+      if (!engine) return;
+      const score = engine.getScore();
+      document.getElementById('score-black').textContent = score.black.toFixed(1);
+      document.getElementById('score-white').textContent = score.white.toFixed(1);
+      document.getElementById('score-result').textContent = score.result;
+    }
+
+    function clearScore() {
+      document.getElementById('score-black').textContent = '—';
+      document.getElementById('score-white').textContent = '—';
+      document.getElementById('score-result').textContent = '—';
+      territoryVisible = false;
+      document.getElementById('btn-territory').textContent = '🗺 显示领地';
+    }
+
+    function toggleTerritory() {
+      if (!engine) return;
+      if (territoryVisible) {
+        renderer.clearMarkers();
+        territoryVisible = false;
+        document.getElementById('btn-territory').textContent = '🗺 显示领地';
+        showToast('领地显示已关闭', 'success');
+        return;
+      }
+      const territory = engine.getTerritory();
+      const boardSize = engine.getBoardState().size;
+      // Convert territory to marker map format: Map<"x,y", Marker[]>
+      const markerMap = new Map();
+      for (let y = 0; y < boardSize; y++) {
+        for (let x = 0; x < boardSize; x++) {
+          if (territory[y][x] === 1) {
+            markerMap.set(`${x},${y}`, [{ type: 'square', color: 'rgba(0,0,0,0.3)' }]);
+          } else if (territory[y][x] === 2) {
+            markerMap.set(`${x},${y}`, [{ type: 'square', color: 'rgba(255,255,255,0.5)' }]);
+          }
+        }
+      }
+      renderer.setMarkers(markerMap);
+      territoryVisible = true;
+      document.getElementById('btn-territory').textContent = '🗺 隐藏领地';
+      updateScore();
+      const count = markerMap.size;
+      showToast(count > 0 ? `领地显示已开启 (${count} 个标记)` : '无领地（需要更多棋子）', 'success');
+    }
+
+    function updateBranchInfo() {
+      if (!engine) return;
+      const info = engine.getBranchInfo();
+      document.getElementById('branch-count').textContent = info.count;
+      document.getElementById('current-move-num').textContent = engine.getCurrentMoveNumber();
+      // Update branch navigation
+      document.getElementById('current-branch').textContent = info.count > 0 ? `${info.currentIndex + 1}/${info.count}` : '—';
+      document.getElementById('btn-prev-branch').disabled = info.count <= 1 || info.currentIndex === 0;
+      document.getElementById('btn-next-branch').disabled = info.count <= 1 || info.currentIndex >= info.count - 1;
+    }
+
+    function switchBranch(direction) {
+      if (!engine) return;
+      const info = engine.getBranchInfo();
+      if (info.count <= 1) return;
+      if (currentPath.length === 0) return;
+
+      const newBranch = direction === 'next' ? info.currentIndex + 1 : info.currentIndex - 1;
+      if (newBranch < 0 || newBranch >= info.count) return;
+
+      // Truncate path to the divergence point, then switch to new branch
+      const truncateTo = currentPath.length - info.depth - 1;
+      currentPath = currentPath.slice(0, truncateTo);
+      currentPath.push(newBranch);
+      engine.jumpToPath(currentPath);
+      updateBranchInfo();
+      renderMoveHistory();
+      showToast(`切换到分支 ${newBranch + 1}/${info.count}`, 'success');
+    }
+
+    // ================================================================
+    // Button event listeners
+    // ================================================================
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      if (currentMode === 'puzzle') {
+        puzzleManager.reset();
+        engine.undo();
+        renderer.render(engine.getBoardState());
+        puzzleFeedback.className = 'puzzle-feedback ongoing';
+        puzzleFeedback.textContent = '已重置，请继续';
+      } else {
+        engine.undo();
+        if (currentPath.length > 0) currentPath.pop();
+        if (moveHistory.length > 0) moveHistory.pop();
+        viewingMove = moveHistory.length - 1;
+      }
+    });
+    document.getElementById('btn-redo').addEventListener('click', () => {
+      if (engine.redo()) {
+        currentPath.push(0);
+        viewingMove = currentPath.length - 1;
+      }
+    });
+    document.getElementById('btn-pass').addEventListener('click', () => engine.pass());
+    document.getElementById('btn-resign').addEventListener('click', () => engine.resign());
+
+    document.getElementById('btn-hint').addEventListener('click', () => {
+      if (currentMode !== 'puzzle') return;
+      const hint = puzzleManager.getHint();
+      if (hint) {
+        const match = hint.match(/([BW])\[([a-z]{2})\]/);
+        if (match) {
+          const x = match[2].charCodeAt(0) - 97;
+          const y = match[2].charCodeAt(1) - 97;
+          const color = match[1] === 'B' ? '黑' : '白';
+          showToast(`提示：${color}方下 ${match[2].toUpperCase()} (${indexToLabel(x)}${engine.getBoardState().size - y})`);
+        }
+      } else {
+        showToast('没有可用的提示');
+      }
+    });
+
+    document.getElementById('btn-reset-puzzle').addEventListener('click', () => {
+      if (currentMode !== 'puzzle') return;
+      const current = puzzleManager.getCurrent();
+      if (current) loadPuzzle(current.metadata.id);
+    });
+
+    // Theme switcher
+    document.getElementById('theme-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      document.querySelectorAll('#theme-buttons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (renderer) renderer.setTheme(btn.dataset.theme);
+    });
+
+    // Size switcher
+    document.getElementById('size-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const size = parseInt(btn.dataset.size);
+      if (size === currentSize && currentMode === 'play') return;
+      currentSize = size;
+      document.querySelectorAll('#size-buttons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      switchMode('play');
+      createBoard(size);
+    });
+
+    // Puzzle selector
+    document.getElementById('puzzle-buttons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      loadPuzzle(btn.dataset.puzzle);
+    });
+
+    // Display options
+    document.getElementById('chk-coords').addEventListener('change', (e) => {
+      if (renderer) renderer.setOptions({ showCoordinates: e.target.checked });
+    });
+    document.getElementById('chk-hover').addEventListener('change', (e) => {
+      if (renderer) renderer.setOptions({ hoverPreview: e.target.checked });
+    });
+    document.getElementById('chk-image-stones').addEventListener('change', (e) => {
+      if (renderer) renderer.setOptions({ useImageStones: e.target.checked });
+    });
+
+    // Rules settings
+    document.getElementById('sel-rules').addEventListener('change', (e) => {
+      currentRules = e.target.value;
+    });
+    document.getElementById('inp-komi').addEventListener('change', (e) => {
+      currentKomi = parseFloat(e.target.value) || 7.5;
+    });
+    document.getElementById('btn-apply-rules').addEventListener('click', () => {
+      if (currentMode !== 'play') return;
+      createBoard(currentSize, { rules: currentRules, komi: currentKomi });
+      showToast(`规则已更新：${currentRules}，贴目 ${currentKomi}`, 'success');
+    });
+
+    // SGF import/export
+    document.getElementById('btn-sgf-upload').addEventListener('click', () => {
+      document.getElementById('sgf-file').click();
+    });
+    document.getElementById('sgf-file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try { importSGF(reader.result); } catch (err) {
+          showToast('SGF 解析失败: ' + err.message, 'error');
+        }
+        sgfInput.value = reader.result;
+      };
+      reader.onerror = () => showToast('文件读取失败', 'error');
+      reader.readAsText(file);
+    });
+    document.getElementById('btn-sgf-load').addEventListener('click', () => {
+      const sgf = sgfInput.value.trim();
+      if (!sgf) { showToast('请先粘贴 SGF 棋谱或上传文件'); return; }
+      try { importSGF(sgf); } catch (e) {
+        showToast('SGF 解析失败: ' + e.message, 'error');
+      }
+    });
+    document.getElementById('btn-sgf-export').addEventListener('click', exportSGF);
+
+    // Move history navigation
+    document.getElementById('btn-goto-start').addEventListener('click', gotoStart);
+    document.getElementById('btn-goto-prev').addEventListener('click', gotoPrev);
+    document.getElementById('btn-goto-next').addEventListener('click', gotoNext);
+    document.getElementById('btn-goto-end').addEventListener('click', gotoEnd);
+
+    // Score evaluation
+    document.getElementById('btn-evaluate').addEventListener('click', () => {
+      if (!engine) return;
+      updateScore();
+      showToast('形势判断已更新', 'success');
+    });
+    document.getElementById('btn-territory').addEventListener('click', toggleTerritory);
+
+    // Branch navigation
+    document.getElementById('btn-prev-branch').addEventListener('click', () => switchBranch('prev'));
+    document.getElementById('btn-next-branch').addEventListener('click', () => switchBranch('next'));
+
+    // Zoom control
+    const BASE_BOARD_SIZE = 560;
+    let zoomLevel = 100;
+
+    function updateZoom(level) {
+      zoomLevel = level;
+      const size = Math.round(BASE_BOARD_SIZE * level / 100);
+      container.style.width = size + 'px';
+      container.style.height = size + 'px';
+      document.getElementById('zoom-value').textContent = level + '%';
+      document.getElementById('zoom-slider').value = level;
+      if (renderer) renderer.resize();
+    }
+
+    document.getElementById('zoom-slider').addEventListener('input', (e) => {
+      updateZoom(parseInt(e.target.value));
+    });
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      updateZoom(Math.min(200, zoomLevel + 10));
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      updateZoom(Math.max(50, zoomLevel - 10));
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === 'z') { e.preventDefault(); engine.undo(); }
+        if (e.key === 'y') { e.preventDefault(); engine.redo(); }
+      }
+      if (e.key === 'ArrowLeft' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); gotoPrev(); }
+      if (e.key === 'ArrowRight' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); gotoNext(); }
+    });
+
+    // Puzzle click handler
+    document.getElementById('board-container').addEventListener('click', (e) => {
+      if (currentMode !== 'puzzle' || !renderer) return;
+      const rect = container.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const point = renderer.xy2ij(x, y);
+      if (point.x >= 0 && point.x < engine.getBoardState().size &&
+          point.y >= 0 && point.y < engine.getBoardState().size) {
+        handlePuzzleClick(point.x, point.y);
+      }
+    });
+
+    // --- Init ---
+    createBoard(19);
+    // Expose for debugging
+    window.__engine = () => engine;
+    window.__renderer = () => renderer;
+  </script>
+</body>
+</html>
