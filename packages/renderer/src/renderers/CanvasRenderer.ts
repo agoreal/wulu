@@ -52,6 +52,11 @@ export class CanvasRenderer {
   private blackStoneImage: HTMLCanvasElement | null = null;
   private whiteStoneImage: HTMLCanvasElement | null = null;
 
+  // Custom user-provided images
+  private boardImage: HTMLImageElement | null = null;
+  private customStoneBlack: HTMLImageElement | null = null;
+  private customStoneWhite: HTMLImageElement | null = null;
+
   constructor(
     container: HTMLElement,
     engine: IGobanEngine,
@@ -61,6 +66,9 @@ export class CanvasRenderer {
       interactive?: boolean;
       hoverPreview?: boolean;
       useImageStones?: boolean;
+      boardImage?: string;
+      stoneImageBlack?: string;
+      stoneImageWhite?: string;
     } = {},
   ) {
     this.container = container;
@@ -86,6 +94,14 @@ export class CanvasRenderer {
     // Generate stone textures if using image-based stones
     if (this.useImageStones) {
       this.generateStoneTextures();
+    }
+
+    // Load custom images if provided
+    if (options.boardImage) {
+      this.loadBoardImage(options.boardImage);
+    }
+    if (options.stoneImageBlack && options.stoneImageWhite) {
+      this.loadStoneImages(options.stoneImageBlack, options.stoneImageWhite);
     }
 
     container.appendChild(this.boardLayer);
@@ -149,6 +165,9 @@ export class CanvasRenderer {
     interactive: boolean;
     hoverPreview: boolean;
     useImageStones: boolean;
+    boardImage: string;
+    stoneImageBlack: string;
+    stoneImageWhite: string;
   }>): void {
     if (options.showCoordinates !== undefined) this.showCoordinates = options.showCoordinates;
     if (options.interactive !== undefined) this.interactive = options.interactive;
@@ -158,6 +177,12 @@ export class CanvasRenderer {
       if (this.useImageStones && !this.blackStoneImage) {
         this.generateStoneTextures();
       }
+    }
+    if (options.boardImage !== undefined) {
+      this.loadBoardImage(options.boardImage);
+    }
+    if (options.stoneImageBlack !== undefined && options.stoneImageWhite !== undefined) {
+      this.loadStoneImages(options.stoneImageBlack, options.stoneImageWhite);
     }
     this.redraw();
   }
@@ -206,6 +231,12 @@ export class CanvasRenderer {
     this.stoneLayer.remove();
     this.markerLayer.remove();
     this.listeners.clear();
+    // Clear image references
+    this.boardImage = null;
+    this.customStoneBlack = null;
+    this.customStoneWhite = null;
+    this.blackStoneImage = null;
+    this.whiteStoneImage = null;
   }
 
   resize(): void {
@@ -285,9 +316,13 @@ export class CanvasRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
-    // Background
-    ctx.fillStyle = this.theme.boardBg;
-    ctx.fillRect(0, 0, this.boardSizePx, this.boardSizePx);
+    // Background — image or solid color
+    if (this.boardImage) {
+      ctx.drawImage(this.boardImage, 0, 0, this.boardSizePx, this.boardSizePx);
+    } else {
+      ctx.fillStyle = this.theme.boardBg;
+      ctx.fillRect(0, 0, this.boardSizePx, this.boardSizePx);
+    }
 
     // Outer border (2 physical pixels)
     ctx.strokeStyle = this.theme.boardOuterBorder;
@@ -432,6 +467,17 @@ export class CanvasRenderer {
   ): void {
     const isBlack = color === 1;
 
+    // Custom user-provided stone images take priority
+    if (isBlack && this.customStoneBlack) {
+      this.drawImageStone(ctx, cx, cy, radius, isBlack);
+      return;
+    }
+    if (!isBlack && this.customStoneWhite) {
+      this.drawImageStone(ctx, cx, cy, radius, isBlack);
+      return;
+    }
+
+    // Procedural stone textures
     if (this.useImageStones && this.blackStoneImage && this.whiteStoneImage) {
       this.drawImageStone(ctx, cx, cy, radius, isBlack);
       return;
@@ -533,7 +579,9 @@ export class CanvasRenderer {
     radius: number,
     isBlack: boolean,
   ): void {
-    const img = isBlack ? this.blackStoneImage! : this.whiteStoneImage!;
+    const img = isBlack
+      ? (this.customStoneBlack ?? this.blackStoneImage!)
+      : (this.customStoneWhite ?? this.whiteStoneImage!);
     const size = radius * 2;
     ctx.drawImage(img, cx - radius, cy - radius, size, size);
   }
@@ -571,6 +619,65 @@ export class CanvasRenderer {
     gradient.addColorStop(1, stoneColor);
     ctx.fillStyle = gradient;
     ctx.fill();
+  }
+
+  // ================================================================
+  // Custom Image Loading
+  // ================================================================
+
+  /** Load a custom board background image from a URL or data-URI */
+  loadBoardImage(src: string): void {
+    if (!src) {
+      this.boardImage = null;
+      this.redraw();
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      this.boardImage = img;
+      this.redraw();
+    };
+    img.onerror = () => {
+      console.warn(`[Wulu] Failed to load board image: ${src}`);
+    };
+    img.src = src;
+  }
+
+  /** Load custom stone images from URLs or data-URIs */
+  loadStoneImages(blackSrc: string, whiteSrc: string): void {
+    if (!blackSrc || !whiteSrc) {
+      this.customStoneBlack = null;
+      this.customStoneWhite = null;
+      this.redraw();
+      return;
+    }
+    let loaded = 0;
+    const tryRedraw = () => {
+      loaded++;
+      if (loaded === 2) this.redraw();
+    };
+
+    const blackImg = new Image();
+    blackImg.onload = () => {
+      this.customStoneBlack = blackImg;
+      tryRedraw();
+    };
+    blackImg.onerror = () => {
+      console.warn(`[Wulu] Failed to load black stone image: ${blackSrc}`);
+      tryRedraw();
+    };
+    blackImg.src = blackSrc;
+
+    const whiteImg = new Image();
+    whiteImg.onload = () => {
+      this.customStoneWhite = whiteImg;
+      tryRedraw();
+    };
+    whiteImg.onerror = () => {
+      console.warn(`[Wulu] Failed to load white stone image: ${whiteSrc}`);
+      tryRedraw();
+    };
+    whiteImg.src = whiteSrc;
   }
 
   // ================================================================

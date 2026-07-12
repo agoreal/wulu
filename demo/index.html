@@ -323,6 +323,12 @@
         <label><input type="checkbox" id="chk-hover" checked> 悬停预览</label>
         <label><input type="checkbox" id="chk-image-stones"> 纹理棋子</label>
       </div>
+      <div class="setting-row">
+        <label>棋盘背景 <input type="file" id="img-board" accept="image/*"></label>
+        <label>黑子贴图 <input type="file" id="img-stone-black" accept="image/*"></label>
+        <label>白子贴图 <input type="file" id="img-stone-white" accept="image/*"></label>
+        <button id="btn-reset-images" class="small">🔄 恢复默认</button>
+      </div>
 
       <hr class="section-divider">
 
@@ -435,6 +441,8 @@
     let viewingMove = -1; // -1 = live (latest)
     let currentPath = []; // branch navigation path [0, 0, 1, ...]
     let territoryVisible = false;
+    let stoneBlackSrc = null;
+    let stoneWhiteSrc = null;
 
     // --- DOM refs ---
     const container = document.getElementById('board-container');
@@ -1007,6 +1015,56 @@
     });
     document.getElementById('chk-image-stones').addEventListener('change', (e) => {
       if (renderer) renderer.setOptions({ useImageStones: e.target.checked });
+    });
+
+    // Custom image imports
+    function loadImageFromFile(file, callback) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => callback(reader.result);
+      reader.onerror = () => showToast('图片读取失败', 'error');
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('img-board').addEventListener('change', (e) => {
+      loadImageFromFile(e.target.files[0], (dataUrl) => {
+        if (renderer) renderer.setOptions({ boardImage: dataUrl });
+        showToast('棋盘背景已更新', 'success');
+      });
+    });
+
+    document.getElementById('img-stone-black').addEventListener('change', (e) => {
+      loadImageFromFile(e.target.files[0], (dataUrl) => {
+        stoneBlackSrc = dataUrl;
+        if (stoneWhiteSrc && renderer) {
+          renderer.setOptions({ stoneImageBlack: dataUrl, stoneImageWhite: stoneWhiteSrc });
+          showToast('黑子贴图已更新', 'success');
+        }
+      });
+    });
+
+    document.getElementById('img-stone-white').addEventListener('change', (e) => {
+      loadImageFromFile(e.target.files[0], (dataUrl) => {
+        stoneWhiteSrc = dataUrl;
+        if (stoneBlackSrc && renderer) {
+          renderer.setOptions({ stoneImageBlack: stoneBlackSrc, stoneImageWhite: dataUrl });
+          showToast('白子贴图已更新', 'success');
+        }
+      });
+    });
+
+    document.getElementById('btn-reset-images').addEventListener('click', () => {
+      stoneBlackSrc = null;
+      stoneWhiteSrc = null;
+      document.getElementById('img-board').value = '';
+      document.getElementById('img-stone-black').value = '';
+      document.getElementById('img-stone-white').value = '';
+      if (renderer) renderer.setOptions({
+        boardImage: '',
+        stoneImageBlack: '',
+        stoneImageWhite: '',
+      });
+      showToast('已恢复默认外观', 'success');
     });
 
     // Rules settings

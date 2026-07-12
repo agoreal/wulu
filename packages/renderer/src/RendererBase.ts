@@ -36,6 +36,12 @@ export interface RendererOptions {
   interactive?: boolean;
   hoverPreview?: boolean;
   useImageStones?: boolean;
+  /** URL or data-URI of custom board background image */
+  boardImage?: string;
+  /** URL or data-URI of custom black stone image */
+  stoneImageBlack?: string;
+  /** URL or data-URI of custom white stone image */
+  stoneImageWhite?: string;
 }
 
 /** Event types emitted by the renderer */

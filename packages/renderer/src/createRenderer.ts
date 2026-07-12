@@ -21,8 +21,10 @@ import type { RendererOptions } from './RendererBase';
  * ```
  */
 export function createRenderer(options: RendererOptions): CanvasRenderer {
-  const { engine, container, theme, showCoordinates, interactive, hoverPreview, useImageStones } =
-    options;
+  const {
+    engine, container, theme, showCoordinates, interactive, hoverPreview,
+    useImageStones, boardImage, stoneImageBlack, stoneImageWhite,
+  } = options;
 
   const el = typeof container === 'string' ? document.querySelector(container) : container;
 
@@ -37,10 +39,7 @@ export function createRenderer(options: RendererOptions): CanvasRenderer {
   }
 
   return new CanvasRenderer(el, engine, {
-    theme,
-    showCoordinates,
-    interactive,
-    hoverPreview,
-    useImageStones,
+    theme, showCoordinates, interactive, hoverPreview, useImageStones,
+    boardImage, stoneImageBlack, stoneImageWhite,
   });
 }
